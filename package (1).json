@@ -1,9 +1,0 @@
-{
-  "name": "hideout-server",
-  "version": "1.0.0",
-  "description": "Multiplayer server for HIDEOUT (rooms, quick play, private lobbies, map vote)",
-  "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" },
-  "dependencies": { "ws": "^8.18.0" }
-}
