@@ -1,1 +1,1 @@
-# noclip_server
+# noclip-server
