@@ -82,22 +82,28 @@ wss.on('connection', (ws, req) => {
 
 
 // ================= HIDEOUT =================
-// Rooms, quick play, private codes, map vote, random Seeker, match timer, map events.
+// Rooms, quick play, private codes, game modes, map vote, match timer, play again, map events.
 const H_MAX_PLAYERS = 10;
-const HIDE_TIME = 20, MATCH_TIME = 240, VOTE_TIME = 8, END_TIME = 12, QUICK_WAIT = 15;
-const EVENTS = { warehouse: ['lights', 'machines'], jungle: ['sprinklers', 'dusk', 'wind'] };
-let nextId = 1;
+const HIDE_TIME = 20, MATCH_TIME = 240, VOTE_TIME = 12, AGAIN_TIME = 30, QUICK_WAIT = 15;
+const MAPS = ['warehouse', 'jungle', 'arcade'];
+const MODES = ['classic', 'shift', 'duo'];
+const EVENTS = { warehouse: ['lights', 'machines'], jungle: ['sprinklers', 'dusk', 'wind'], arcade: ['lights', 'machines'] };
+
+let hNextId = 1;
 const hRooms = new Map();
 
 function code() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let c; do { c = ''; for (let i = 0; i < 4; i++) c += A[Math.floor(Math.random() * A.length)]; } while (hRooms.has(c)); return c; }
 function hsend(ws, m) { if (ws.readyState === 1) ws.send(JSON.stringify(m)); }
 function bcast(room, m, except) { const s = JSON.stringify(m); for (const p of room.players.values()) if (p.ws !== except && p.ws.readyState === 1) p.ws.send(s); }
 function roster(room) { return [...room.players.values()].map(p => ({ id: p.id, name: p.name, cos: p.cos, inMatch: p.inMatch })); }
-function roomInfo(room) { bcast(room, { t: 'room', code: room.code, public: room.public, host: room.host, players: roster(room), state: room.state, countdown: room.countdownAt ? Math.max(0, Math.ceil((room.countdownAt - Date.now()) / 1000)) : null }); }
+function roomInfo(room) { bcast(room, { t: 'room', code: room.code, public: room.public, host: room.host, mode: room.mode, players: roster(room), state: room.state, countdown: room.countdownAt ? Math.max(0, Math.ceil((room.countdownAt - Date.now()) / 1000)) : null }); }
 function clearTimers(room) { for (const t of room.timers) clearTimeout(t); room.timers = []; }
 function later(room, sec, fn) { room.timers.push(setTimeout(fn, sec * 1000)); }
+function tally(room) { const t = { warehouse: 0, jungle: 0, arcade: 0 }; for (const v of room.votes.values()) t[v]++; return t; }
+function mtally(room) { const t = { classic: 0, shift: 0, duo: 0 }; for (const v of room.mvotes.values()) t[v]++; return t; }
+function voteMsg(room) { return Object.assign({ t: 'votes', modes: mtally(room) }, tally(room)); }
 
-function makeRoom(isPublic) { const r = { code: code(), public: isPublic, players: new Map(), host: null, state: 'lobby', timers: [], votes: new Map(), alive: new Set(), seeker: null, map: null, countdownAt: null }; hRooms.set(r.code, r); return r; }
+function makeRoom(isPublic) { const r = { code: code(), public: isPublic, mode: 'classic', players: new Map(), host: null, state: 'lobby', timers: [], votes: new Map(), mvotes: new Map(), alive: new Set(), seekers: [], map: null, countdownAt: null, again: new Set(), away: new Set() }; hRooms.set(r.code, r); return r; }
 function join(p, room) {
   leave(p);
   if (room.players.size >= H_MAX_PLAYERS) return hsend(p.ws, { t: 'err', msg: 'That lobby is full.' });
@@ -108,16 +114,17 @@ function join(p, room) {
 }
 function leave(p) {
   const room = p.room; if (!room) return;
-  room.players.delete(p.id); p.room = null;
+  room.players.delete(p.id); p.room = null; room.again.delete(p.id); room.away.delete(p.id);
   bcast(room, { t: 'left', id: p.id });
   if (room.players.size === 0) { clearTimers(room); hRooms.delete(room.code); return; }
   if (room.host === p.id) room.host = room.players.keys().next().value;
   if (room.state === 'hide' || room.state === 'seek') {
     room.alive.delete(p.id);
-    if (p.id === room.seeker) endMatch(room, 'hiders');
-    else if (room.alive.size === 0 && room.state === 'seek') endMatch(room, 'seeker');
-    else if ([...room.players.values()].filter(x => x.inMatch).length < 2) endMatch(room, room.alive.size ? 'hiders' : 'seeker');
+    room.seekers = room.seekers.filter(id => id !== p.id);
+    if (room.seekers.length === 0) endMatch(room, 'hiders');
+    else if (room.alive.size === 0) endMatch(room, 'seeker');
   }
+  if (room.state === 'end') checkAgain(room);
   if (room.state === 'lobby' && room.players.size < 2) room.countdownAt = null;
   roomInfo(room);
 }
@@ -127,20 +134,24 @@ function maybeQuickStart(room) {
   later(room, QUICK_WAIT, () => { room.countdownAt = null; if (room.state === 'lobby' && room.players.size >= 2) startVote(room); else roomInfo(room); });
 }
 function startVote(room) {
-  clearTimers(room); room.state = 'vote'; room.votes = new Map(); room.countdownAt = null;
-  bcast(room, { t: 'vote', dur: VOTE_TIME }); roomInfo(room);
+  clearTimers(room); room.state = 'vote'; room.votes = new Map(); room.mvotes = new Map(); room.countdownAt = null; room.again.clear(); room.away.clear();
+  bcast(room, { t: 'vote', dur: VOTE_TIME, mode: room.mode }); roomInfo(room);
   later(room, VOTE_TIME, () => startMatch(room));
 }
 function startMatch(room) {
   const players = [...room.players.values()];
   if (players.length < 2) { room.state = 'lobby'; return roomInfo(room); }
-  let w = 0, j = 0; for (const v of room.votes.values()) v === 'jungle' ? j++ : w++;
-  room.map = w > j ? 'warehouse' : j > w ? 'jungle' : (Math.random() < 0.5 ? 'warehouse' : 'jungle');
-  const seeker = players[Math.floor(Math.random() * players.length)];
-  room.seeker = seeker.id; room.alive = new Set(players.filter(p => p !== seeker).map(p => p.id));
+  const t = tally(room), best = Math.max(t.warehouse, t.jungle, t.arcade);
+  const top = MAPS.filter(m => t[m] === best); room.map = top[Math.floor(Math.random() * top.length)];
+  const mt = mtally(room), mbest = Math.max(mt.classic, mt.shift, mt.duo);
+  const mtop = MODES.filter(m => mt[m] === mbest), mode0 = mbest === 0 ? room.mode : (mtop.includes(room.mode) ? room.mode : mtop[Math.floor(Math.random() * mtop.length)]);
+  let mode = mode0; if (mode === 'duo' && players.length < 3) mode = 'classic';
+  const shuffled = players.slice().sort(() => Math.random() - 0.5);
+  const seekers = shuffled.slice(0, mode === 'duo' ? 2 : 1);
+  room.seekers = seekers.map(p => p.id); room.alive = new Set(players.filter(p => !seekers.includes(p)).map(p => p.id));
   for (const p of players) p.inMatch = true;
-  room.state = 'hide'; room.startedAt = Date.now();
-  bcast(room, { t: 'start', map: room.map, seeker: room.seeker, len: MATCH_TIME, hide: HIDE_TIME, roster: roster(room), votes: { warehouse: w, jungle: j } });
+  room.state = 'hide'; room.playMode = mode;
+  bcast(room, { t: 'start', map: room.map, mode, seekers: room.seekers, seeker: room.seekers[0], len: MATCH_TIME, hide: HIDE_TIME, roster: roster(room), votes: t });
   later(room, HIDE_TIME, () => {
     room.state = 'seek'; bcast(room, { t: 'phase', phase: 'seek', left: MATCH_TIME });
     later(room, MATCH_TIME, () => endMatch(room, 'hiders'));
@@ -151,20 +162,29 @@ function scheduleEvent(room, inSec, left) {
   if (left - inSec < 25) return;
   later(room, inSec, () => {
     if (room.state !== 'seek') return;
-    const ev = EVENTS[room.map][Math.floor(Math.random() * EVENTS[room.map].length)], dur = ev === 'dusk' ? 20 : 15;
+    const list = EVENTS[room.map], ev = list[Math.floor(Math.random() * list.length)], dur = ev === 'dusk' ? 20 : 15;
     bcast(room, { t: 'event', ev, dur });
     scheduleEvent(room, dur + 55 + Math.random() * 30, left - inSec);
   });
 }
 function endMatch(room, winner) {
   if (room.state !== 'hide' && room.state !== 'seek') return;
-  clearTimers(room); room.state = 'end';
+  clearTimers(room); room.state = 'end'; room.again.clear(); room.away.clear();
   bcast(room, { t: 'end', winner, alive: [...room.alive] });
-  later(room, END_TIME, () => { room.state = 'lobby'; for (const p of room.players.values()) p.inMatch = false; roomInfo(room); maybeQuickStart(room); });
+  later(room, AGAIN_TIME, () => toLobby(room));
+}
+function toLobby(room) { clearTimers(room); room.state = 'lobby'; for (const p of room.players.values()) p.inMatch = false; roomInfo(room); maybeQuickStart(room); }
+// play again: once everyone still on the results screen says yes, go straight to the map vote
+function checkAgain(room) {
+  if (room.state !== 'end') return;
+  const need = [...room.players.keys()].filter(id => !room.away.has(id));
+  bcast(room, { t: 'again', ready: room.again.size, need: need.length });
+  if (need.length && need.every(id => room.again.has(id)) && room.players.size >= 2) startVote(room);
+  else if (!need.length) toLobby(room);
 }
 
 function hideoutConnection(ws) {
-  const p = { id: nextId++, ws, name: 'Player', cos: {}, room: null, inMatch: false };
+  const p = { id: hNextId++, ws, name: 'Player', cos: {}, room: null, inMatch: false };
   hsend(ws, { t: 'welcome', id: p.id });
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
@@ -179,12 +199,15 @@ function hideoutConnection(ws) {
       case 'create': join(p, makeRoom(false)); break;
       case 'join': { const r = hRooms.get(String(m.code || '').toUpperCase()); if (!r) hsend(ws, { t: 'err', msg: 'No lobby with that code.' }); else join(p, r); break; }
       case 'leave': leave(p); hsend(ws, { t: 'leftRoom' }); break;
+      case 'mode': if (room && room.host === p.id && !room.public && MODES.includes(m.mode) && room.state === 'lobby') { room.mode = m.mode; roomInfo(room); } break;
       case 'start': if (room && room.host === p.id && room.state === 'lobby') { if (room.players.size < 2) hsend(ws, { t: 'err', msg: 'You need at least 2 players.' }); else startVote(room); } break;
-      case 'vote': if (room && room.state === 'vote' && (m.map === 'warehouse' || m.map === 'jungle')) { room.votes.set(p.id, m.map); let w = 0, j = 0; for (const v of room.votes.values()) v === 'jungle' ? j++ : w++; bcast(room, { t: 'votes', warehouse: w, jungle: j }); } break;
+      case 'vote': if (room && room.state === 'vote') { if (MAPS.includes(m.map)) room.votes.set(p.id, m.map); if (MODES.includes(m.mode)) room.mvotes.set(p.id, m.mode); bcast(room, voteMsg(room)); } break;
+      case 'again': if (room && room.state === 'end') { room.again.add(p.id); room.away.delete(p.id); checkAgain(room); } break;
+      case 'tolobby': if (room && room.state === 'end') { room.away.add(p.id); room.again.delete(p.id); checkAgain(room); } break;
       case 'st': if (room && p.inMatch) { m.id = p.id; bcast(room, m, ws); } break;
       case 'fx': if (room && p.inMatch) { m.id = p.id; bcast(room, m, ws); } break;
       case 'elim':
-        if (room && room.state === 'seek' && p.id === room.seeker && room.alive.has(m.id)) {
+        if (room && room.state === 'seek' && room.seekers.includes(p.id) && room.alive.has(m.id)) {
           room.alive.delete(m.id); bcast(room, { t: 'elim', id: m.id, by: p.id });
           if (room.alive.size === 0) endMatch(room, 'seeker');
         }
