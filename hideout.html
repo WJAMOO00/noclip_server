@@ -45,7 +45,6 @@ h3{margin:0 0 10px;font-size:15px;color:var(--dim);font-weight:900}
 
 <canvas id="c"></canvas>
 <div id="vignette" style="position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,0,30,.75) 100%)"></div>
-<div id="bushfx" style="position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;background:radial-gradient(ellipse at center,transparent 35%,rgba(40,120,50,.55) 100%);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);-webkit-mask-image:radial-gradient(ellipse at center,transparent 30%,#000 75%);mask-image:radial-gradient(ellipse at center,transparent 30%,#000 75%)"></div>
 <div id="flash" style="position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;background:#fff;transition:opacity .25s"></div>
 
 <!-- ============ MAIN MENU ============ -->
@@ -108,7 +107,7 @@ kbd{display:inline-block;min-width:22px;padding:0 6px;border-radius:6px;backgrou
   <div class="grp"><h3>Map vote</h3><div class="chips" data-opt="map"><button class="chip" data-v="warehouse" aria-pressed="true">Abandoned Warehouse</button><button class="chip" data-v="jungle">Jungle Gym</button><button class="chip" data-v="arcade">Abandoned Arcade</button></div><p class="muted" style="margin:8px 0 0">Your pick is one vote; the bots vote too.</p></div>
   <div class="grp"><h3>Difficulty</h3><div class="chips" data-opt="diff"><button class="chip" data-v="easy">Easy</button><button class="chip" data-v="normal" aria-pressed="true">Normal</button><button class="chip" data-v="hard">Hard</button></div></div>
   <div class="grp"><h3>Players in lobby: <span id="v-count">6</span></h3><input type="range" id="v-players" min="2" max="10" value="6"></div>
-  <div class="grp"><h3>Match length</h3><div class="chips" data-opt="len"><button class="chip" data-v="240" aria-pressed="true">4 min</button><button class="chip" data-v="300">5 min</button><button class="chip" data-v="360">6 min</button></div></div>
+  <div class="grp"><h3>Match length: <span id="v-lentxt">4:00</span></h3><input type="range" id="v-len" min="60" max="600" step="30" value="240"><p class="muted" style="margin:4px 0 0">From 1 to 10 minutes.</p></div>
   <button class="btn main go" id="v-start"><i>▶</i>START MATCH</button>
 </div></section>
 
@@ -142,8 +141,9 @@ kbd{display:inline-block;min-width:22px;padding:0 6px;border-radius:6px;backgrou
   <div id="mp-lobby" hidden>
     <div class="row" style="justify-content:space-between"><div><div class="muted" id="mp-kind">PRIVATE LOBBY</div><div class="code" id="mp-codeview">----</div></div><button class="btn" id="mp-copy" style="width:auto">COPY INVITE</button></div>
     <div id="mp-players"></div>
-    <div id="mp-modes" class="grp" style="margin:10px 0"><h3>Game mode</h3><div class="chips"><button class="chip" data-mm="classic">Classic</button><button class="chip" data-mm="shift">Shapeshifter</button><button class="chip" data-mm="duo">Two Seekers</button></div><p class="muted" id="mp-modenote" style="margin:6px 0 0"></p></div>
-    <div id="mp-vote" hidden><h3>Vote for the map <span id="mp-votemode" style="float:right;color:var(--y)"></span></h3><div class="chips"><button class="chip" id="mpv-warehouse">Abandoned Warehouse <span></span></button><button class="chip" id="mpv-jungle">Jungle Gym <span></span></button><button class="chip" id="mpv-arcade">Abandoned Arcade <span></span></button></div></div>
+    <div id="mp-lengrp" class="grp" style="margin:10px 0"><h3>Match length: <span id="mp-lentxt">4:00</span></h3><input type="range" id="mp-len" min="60" max="600" step="30" value="240" style="width:100%;accent-color:var(--y);height:28px"><p class="muted" id="mp-lennote" style="margin:2px 0 0"></p></div>
+    <div id="mp-modes" class="grp" style="margin:10px 0" hidden><h3>Vote for the game mode</h3><div class="chips"><button class="chip" data-mm="classic">Classic</button><button class="chip" data-mm="shift">Shapeshifter</button><button class="chip" data-mm="duo">Two Seekers</button></div><p class="muted" id="mp-modenote" style="margin:6px 0 0"></p></div>
+    <div id="mp-vote" hidden><h3>Vote for the map</h3><div class="chips"><button class="chip" id="mpv-warehouse">Abandoned Warehouse <span></span></button><button class="chip" id="mpv-jungle">Jungle Gym <span></span></button><button class="chip" id="mpv-arcade">Abandoned Arcade <span></span></button></div></div>
     <button class="btn main" id="mp-start" style="margin-top:10px">START MATCH</button>
     <button class="btn" id="mp-leave" style="margin-top:10px">LEAVE LOBBY</button>
   </div>
@@ -199,6 +199,8 @@ kbd{display:inline-block;min-width:22px;padding:0 6px;border-radius:6px;backgrou
 #h-count .n{font-family:'Lilita One';font-size:26px;line-height:1}
 #h-count .heads{display:flex;gap:4px;justify-content:flex-end;margin-top:6px;flex-wrap:wrap;max-width:200px}
 #h-count .heads i{width:14px;height:14px;border-radius:50%;background:var(--m)}#h-count .heads i.x{background:#3b4a52}
+#h-stam{position:absolute;bottom:100px;left:50%;transform:translateX(-50%);width:min(300px,60vw);height:9px;border-radius:6px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.2);overflow:hidden;transition:opacity .3s}
+#h-stamf{height:100%;width:100%;background:var(--y);border-radius:6px}
 #h-abil{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
 .ab{width:72px;height:72px;border-radius:16px;background:var(--panel);position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid var(--line);overflow:hidden}
 .ab .cdm{position:absolute;inset:0;background:conic-gradient(rgba(0,0,0,.65) var(--p,0%),transparent 0)}
@@ -216,7 +218,7 @@ kbd{display:inline-block;min-width:22px;padding:0 6px;border-radius:6px;backgrou
 #crosshair::before,#crosshair::after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}
 #crosshair::before{left:10px;top:3px;width:2px;height:16px}#crosshair::after{top:10px;left:3px;height:2px;width:16px}
 #crosshair.dot::before{left:9px;top:9px;width:4px;height:4px;border-radius:50%}#crosshair.dot::after{display:none}
-#h-tip{position:absolute;bottom:104px;left:50%;transform:translateX(-50%);font-size:14px;color:var(--dim);background:var(--panel);padding:6px 14px;border-radius:10px;white-space:nowrap}
+#h-tip{position:absolute;bottom:118px;left:50%;transform:translateX(-50%);font-size:14px;color:var(--dim);background:var(--panel);padding:6px 14px;border-radius:10px;white-space:nowrap}
 #h-fps{position:absolute;bottom:8px;left:10px;font-size:12px;color:var(--dim)}
 #h-hint{position:absolute;bottom:18px;left:16px;font-size:12px;color:var(--dim);max-width:230px;line-height:1.6}
 @media(max-width:700px){#h-hint{display:none}.ab{width:58px;height:58px}}
@@ -236,6 +238,7 @@ kbd{display:inline-block;min-width:22px;padding:0 6px;border-radius:6px;backgrou
   <svg id="h-detect" viewBox="0 0 64 34"><path d="M2 17C14 2 50 2 62 17C50 32 14 32 2 17Z" fill="rgba(0,0,0,.6)" stroke="#fff" stroke-width="2"/><clipPath id="dc"><rect id="h-dfill" x="0" y="34" width="64" height="34"/></clipPath><circle cx="32" cy="17" r="9" fill="#ff4d5e" clip-path="url(#dc)"/><circle cx="32" cy="17" r="9" fill="none" stroke="#fff" stroke-width="2"/></svg>
   <div id="crosshair"></div>
   <div id="h-tip" hidden></div>
+  <div id="h-stam"><div id="h-stamf"></div></div>
   <div id="h-abil"></div>
   <div id="h-hint"></div>
   <div id="h-fps"></div>
@@ -2042,7 +2045,7 @@ A.startScheduler = () => {
       this.role = role; const R = this.R = ROLE[role];
       this.body = new H.Body(R.r, R.h); this.body.maxAirJumps = R.air;
       this.isPlayer = isPlayer; this.name = name; this.cos = cos; this.alive = true; this.yaw = 0; this.pitch = 0;
-      this.cd = { dash: 0, decoy: 0, silent: 0, invis: 0, slide: 0, pulse: 0, tracker: 0, power: 0, swing: 0, shift: 0 }; this.invisT = 0; this.form = role; this.shiftT = -99;
+      this.cd = { dash: 0, decoy: 0, silent: 0, invis: 0, slide: 0, pulse: 0, tracker: 0, power: 0, swing: 0, shift: 0 }; this.invisT = 0; this.form = role; this.shiftT = -99; this.stam = 100; this.stamLock = false; this.stamDelay = 0;
       this.dashT = 0; this.silentT = 0; this.boostT = 0; this.swingT = -1; this.swingPower = false; this.swingHit = false;
       this.emote = null; this.emoteT = 0; this.stepAcc = 0; this.trail = []; this.trailT = 0; this.wasGround = true; this.sprinting = false;
       this.model = role === 'hider' ? M.hider(cos) : M.seeker(cos); scene.add(this.model);
@@ -2182,7 +2185,7 @@ A.startScheduler = () => {
   function leaveToMenu(to) {
     if (locked) document.exitPointerLock();
     $('hud').hidden = true; $('blind').hidden = true; $('spec').hidden = true; $('end').hidden = true; $('vignette').style.opacity = 0; A.hbVol = 0; A.sprinkler(false);
-    flashlight.intensity = 0; if (viewKat) viewKat.visible = false; $('bushfx').style.opacity = 0;
+    flashlight.intensity = 0; if (viewKat) viewKat.visible = false;
     showMenuScene();
     if (to === 'lobby' && NET.room) { showOnly('scr-mp'); renderLobby(); } else { showOnly('menu'); refreshMenu(); }
   }
@@ -2325,10 +2328,16 @@ A.startScheduler = () => {
     let mvx = inp.dx || 0, mvz = inp.dz || 0; const mag = Math.hypot(mvx, mvz); if (mag > 1) { mvx /= mag; mvz /= mag; }
     if (frozen || e.emote) { mvx = 0; mvz = 0; }
     const crouching = b.crouch && b.slide <= 0;
-    let speed = crouching ? R.crouch : (inp.sprint ? R.sprint : R.walk);
+    // stamina: ~11s of sprinting, refills in ~3s after a short pause
+    const wantSprint = !!inp.sprint && mag > 0.1 && !crouching && !frozen;
+    if (e.stamLock && e.stam >= 30) e.stamLock = false;
+    const canSprint = wantSprint && !e.stamLock && e.stam > 0;
+    if (canSprint) { e.stam -= 9 * dt; e.stamDelay = 0.4; if (e.stam <= 0) { e.stam = 0; e.stamLock = true; } }
+    else if (e.stamDelay > 0) e.stamDelay -= dt; else e.stam = Math.min(100, e.stam + 35 * dt);
+    let speed = crouching ? R.crouch : (canSprint ? R.sprint : R.walk);
     if (e.dashT > 0) speed *= 1.7; if (e.boostT > 0) speed *= 1.3;
     if (e.role === 'seeker' && e.swingT >= 0) speed *= 0.75;
-    e.sprinting = inp.sprint && mag > 0.1 && !crouching;
+    e.sprinting = canSprint;
     const slideStart = e.role === 'hider' && inp.slide && e.sprinting && b.ground && e.cd.slide <= 0 && b.slide <= 0;
     if (slideStart) { e.cd.slide = ABCD.slide * (S.mode === 'practice' ? 0.25 : 1); if (e.isPlayer) { S.track.slide = (S.track.slide || 0) + 1; SV().stats.slides = (SV().stats.slides || 0) + 1; } }
     H.stepBody(S.world, b, dt, { dx: mvx, dz: mvz, speed, jump: !frozen && !!inp.jump, jumpV: R.jump, crouch: !!inp.crouch, slideStart, hold: true, noClimb: !!inp.noClimb });
@@ -2470,6 +2479,7 @@ A.startScheduler = () => {
       el.querySelector('.t').textContent = active && a.id === 'invis' ? activeT.toFixed(1) : (cd > 0.05 && a.id !== 'swing' ? Math.ceil(cd) : '');
       el.classList.toggle('on', active);
     }
+    const sb = $('h-stam'), sf = $('h-stamf'); sf.style.width = P.stam + '%'; sf.style.background = P.stamLock ? 'var(--r)' : P.stam < 30 ? '#ff9a3c' : 'var(--y)'; sb.style.opacity = P.alive && P.stam < 99.5 ? 1 : 0.35;
     // detection eye
     const det = P.role === 'hider' && P.alive ? S.playerDetect : 0;
     $('h-detect').style.opacity = det > 0.05 ? 1 : 0; $('h-dfill').setAttribute('y', 34 - 34 * Math.min(1, det));
@@ -2628,7 +2638,7 @@ A.startScheduler = () => {
       const inB = (x, z, pad) => b.rect ? (x > b.rect[0] - pad && x < b.rect[2] + pad && z > b.rect[1] - pad && z < b.rect[3] + pad) : Math.hypot(x - b.x, z - b.z) < b.r + pad;
       const camIn = inB(cam.x, cam.z, 0.3) && cam.y < 1.8;
       const bodyIn = P.alive && inB(P.body.p.x, P.body.p.z, 0) && P.body.p.y < 1.4;
-      if (camIn || (bodyIn && P.role === 'hider')) { want = 0.22; inside = 1; }
+      if (camIn || bodyIn) { want = 0.12; inside = 1; }
       else if (P.alive && P.role === 'seeker') {
         const dx = b.x - cam.x, dz = b.z - cam.z, d = Math.hypot(dx, dz);
         if (d < 7.5 && (dx * f.x + dz * f.z) / (d * Math.hypot(f.x, f.z) || 1) > 0.82) want = 0.28;
@@ -2636,7 +2646,6 @@ A.startScheduler = () => {
       b.op += (want - b.op) * Math.min(1, 10 * dt);
       for (const m of b.mats) { m.opacity = b.op; m.transparent = b.op < 0.99; m.depthWrite = b.op > 0.99; }
     }
-    bushFx += (inside - bushFx) * Math.min(1, 8 * dt); $('bushfx').style.opacity = bushFx.toFixed(2);
   }
   function animEnt(e, dt) {
     const m = e.model, b = e.body;
@@ -2685,7 +2694,11 @@ A.startScheduler = () => {
     }));
   });
   $('v-players').oninput = e => $('v-count').textContent = e.target.value;
-  $('v-start').onclick = () => { A.init(); A.ui('click'); const pl = +$('v-players').value; if (opts.gmode === 'duo' && pl < 3) { $('v-players').value = 3; $('v-count').textContent = 3; } runVote({ role: opts.role, map: opts.map, diff: opts.diff, len: +opts.len, players: +$('v-players').value, mode: opts.gmode }); };
+  const fmtLen = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  $('v-len').oninput = e => $('v-lentxt').textContent = fmtLen(+e.target.value);
+  $('mp-len').oninput = e => $('mp-lentxt').textContent = fmtLen(+e.target.value);
+  $('mp-len').onchange = e => { if (NET.lobby && NET.lobby.host === NET.id && !NET.lobby.public) netSend({ t: 'len', len: +e.target.value }); };
+  $('v-start').onclick = () => { A.init(); A.ui('click'); const pl = +$('v-players').value; if (opts.gmode === 'duo' && pl < 3) { $('v-players').value = 3; $('v-count').textContent = 3; } runVote({ role: opts.role, map: opts.map, diff: opts.diff, len: +$('v-len').value, players: +$('v-players').value, mode: opts.gmode }); };
   $('p-start').onclick = () => { A.ui('click'); startPractice(opts.pmap, opts.prole); };
 
   const MAPS3 = ['warehouse', 'jungle', 'arcade'], MAP_NAMES = { warehouse: 'Abandoned Warehouse', jungle: 'Jungle Gym', arcade: 'Abandoned Arcade' };
@@ -2807,7 +2820,7 @@ A.startScheduler = () => {
   $('mp-join').onclick = () => { A.init(); A.ui('click'); const c = $('mp-code').value.trim().toUpperCase(); if (c.length !== 4) { mpStatus('Lobby codes are 4 letters.', true); return; } withConnection(() => netSend({ t: 'join', code: c })); };
   $('mp-leave').onclick = () => { A.ui('click'); netSend({ t: 'leave' }); NET.room = null; NET.lobby = null; openMP(); };
   $('mp-start').onclick = () => { A.ui('click'); netSend({ t: 'start' }); };
-  document.querySelectorAll('[data-mm]').forEach(c => c.onclick = () => { if (!NET.lobby || NET.lobby.host !== NET.id || NET.lobby.public) return; A.ui('click'); netSend({ t: 'mode', mode: c.dataset.mm }); });
+  document.querySelectorAll('[data-mm]').forEach(c => c.onclick = () => { if (!NET.lobby || NET.lobby.state !== 'vote') return; A.ui('click'); NET.myMode = c.dataset.mm; netSend({ t: 'vote', mode: c.dataset.mm }); renderVotes(); });
   for (const mp of ['warehouse', 'jungle', 'arcade']) $('mpv-' + mp).onclick = () => { A.ui('click'); NET.myVote = mp; netSend({ t: 'vote', map: mp }); renderVotes(); };
   $('mp-copy').onclick = () => {
     const link = sameOrigin ? location.origin + location.pathname + '?room=' + NET.room : NET.room;
@@ -2821,18 +2834,23 @@ A.startScheduler = () => {
     const cols = ['#ffd23f', '#5fe0b0', '#59b8ff', '#ff6f61', '#a77bff', '#ff9ad5', '#ffb300', '#9ad7ff', '#b6ff4d', '#ffffff'];
     $('mp-players').innerHTML = L.players.map((p, i) => `<div><i style="background:${cols[i % 10]}"></i>${esc(p.name)}${p.id === NET.id ? ' (you)' : ''}<em>${p.id === L.host ? 'HOST' : ''}</em></div>`).join('');
     const voting = L.state === 'vote'; $('mp-vote').hidden = !voting; if (voting) renderVotes();
-    document.querySelectorAll('[data-mm]').forEach(c => { c.setAttribute('aria-pressed', c.dataset.mm === L.mode); c.disabled = L.host !== NET.id || L.public; });
-    $('mp-modes').hidden = L.state !== 'lobby' && L.state !== 'vote'; $('mp-modenote').textContent = L.public ? 'Quick Play picks a random mode each round.' : L.host === NET.id ? 'You pick the mode. Two Seekers needs 3+ players.' : 'The host picks the mode.';
-    if (voting) $('mp-votemode').textContent = 'Mode: ' + MODE_NAMES[L.mode || 'classic'];
+    $('mp-players').hidden = voting; $('mp-copy').hidden = voting;
+    const canLen = L.host === NET.id && !L.public; $('mp-lengrp').hidden = L.state !== 'lobby'; $('mp-len').disabled = !canLen;
+    if (document.activeElement !== $('mp-len')) $('mp-len').value = L.len || 240; $('mp-lentxt').textContent = fmtLen(+(L.len || 240));
+    $('mp-lennote').textContent = L.public ? 'Quick Play matches are 4 minutes.' : canLen ? 'You can set anything from 1 to 10 minutes.' : 'The host sets the match length.';
+    $('mp-modes').hidden = !voting; $('mp-modenote').textContent = 'Everyone votes. Two Seekers needs 3+ players.';
     const isHost = L.host === NET.id;
     $('mp-start').hidden = !(L.state === 'lobby' && (isHost && !L.public));
     let st = '';
     if (L.state === 'lobby') st = L.players.length < 2 ? 'Waiting for at least one more player…' : L.public ? (L.countdown != null ? `Match starts in ${L.countdown}s…` : 'Starting soon…') : (isHost ? 'Press Start when everyone is in.' : 'Waiting for the host to start.');
-    else if (L.state === 'vote') st = 'Vote for a map!';
+    else if (L.state === 'vote') st = `Vote for a game mode and a map! ${Math.max(0, Math.ceil(((NET.voteEnd || 0) - Date.now()) / 1000))}s left`;
     else if (L.state === 'hide' || L.state === 'seek' || L.state === 'end') st = S.mode === 'online' ? '' : 'A match is in progress. You\'ll join the next round.';
     mpStatus(st);
   }
-  function renderVotes() { for (const mp of ['warehouse', 'jungle', 'arcade']) { $('mpv-' + mp).setAttribute('aria-pressed', NET.myVote === mp); $('mpv-' + mp).querySelector('span').textContent = NET.votes[mp] ? `(${NET.votes[mp]})` : ''; } }
+  function renderVotes() {
+    for (const mp of ['warehouse', 'jungle', 'arcade']) { $('mpv-' + mp).setAttribute('aria-pressed', NET.myVote === mp); $('mpv-' + mp).querySelector('span').textContent = NET.votes[mp] ? `(${NET.votes[mp]})` : ''; }
+    document.querySelectorAll('[data-mm]').forEach(c => { const n = (NET.mvotes || {})[c.dataset.mm]; c.setAttribute('aria-pressed', NET.myMode === c.dataset.mm); c.textContent = MODE_NAMES[c.dataset.mm] + (n ? ` (${n})` : ''); });
+  }
   let countTimer = null;
   function onNet(m) {
     switch (m.t) {
@@ -2847,8 +2865,8 @@ A.startScheduler = () => {
         else if (!$('scr-mp').hidden) renderLobby();
         break;
       }
-      case 'vote': NET.votes = { warehouse: 0, jungle: 0, arcade: 0 }; NET.myVote = null; if (NET.lobby) { NET.lobby.state = 'vote'; if (m.mode) NET.lobby.mode = m.mode; } if (S.mode === 'online') leaveToMenu('lobby'); else { showOnly('scr-mp'); renderLobby(); } break;
-      case 'votes': NET.votes = { warehouse: m.warehouse, jungle: m.jungle, arcade: m.arcade }; renderVotes(); break;
+      case 'vote': NET.votes = { warehouse: 0, jungle: 0, arcade: 0 }; NET.mvotes = { classic: 0, shift: 0, duo: 0 }; NET.myVote = null; NET.myMode = null; NET.voteEnd = Date.now() + (m.dur || 12) * 1000; clearInterval(NET.voteTimer); NET.voteTimer = setInterval(() => { if (!NET.lobby || NET.lobby.state !== 'vote') return clearInterval(NET.voteTimer); if (!$('scr-mp').hidden) mpStatus(`Vote for a game mode and a map! ${Math.max(0, Math.ceil((NET.voteEnd - Date.now()) / 1000))}s left`); }, 500); if (NET.lobby) { NET.lobby.state = 'vote'; if (m.mode) NET.lobby.mode = m.mode; } if (S.mode === 'online') leaveToMenu('lobby'); else { showOnly('scr-mp'); renderLobby(); } break;
+      case 'votes': NET.votes = { warehouse: m.warehouse, jungle: m.jungle, arcade: m.arcade }; NET.mvotes = m.modes || NET.mvotes; renderVotes(); break;
       case 'again': if (S.mode === 'online' && S.phase === 'end') $('end-sub2').textContent = `Play again: ${m.ready}/${m.need} ready`; break;
       case 'start': startOnline(m); break;
       case 'phase': if (S.mode === 'online' && m.phase === 'seek') { S.phase = 'seek'; S.phaseT = 0; $('blind').hidden = true; banner('THE SEEKER IS RELEASED', S.player.role === 'seeker' ? 'Go find them!' : 'Stay hidden…', 2.6); } break;

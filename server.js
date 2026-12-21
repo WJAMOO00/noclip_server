@@ -96,14 +96,14 @@ function code() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let c; do { c = ''; for 
 function hsend(ws, m) { if (ws.readyState === 1) ws.send(JSON.stringify(m)); }
 function bcast(room, m, except) { const s = JSON.stringify(m); for (const p of room.players.values()) if (p.ws !== except && p.ws.readyState === 1) p.ws.send(s); }
 function roster(room) { return [...room.players.values()].map(p => ({ id: p.id, name: p.name, cos: p.cos, inMatch: p.inMatch })); }
-function roomInfo(room) { bcast(room, { t: 'room', code: room.code, public: room.public, host: room.host, mode: room.mode, players: roster(room), state: room.state, countdown: room.countdownAt ? Math.max(0, Math.ceil((room.countdownAt - Date.now()) / 1000)) : null }); }
+function roomInfo(room) { bcast(room, { t: 'room', code: room.code, public: room.public, host: room.host, mode: room.mode, len: room.len, players: roster(room), state: room.state, countdown: room.countdownAt ? Math.max(0, Math.ceil((room.countdownAt - Date.now()) / 1000)) : null }); }
 function clearTimers(room) { for (const t of room.timers) clearTimeout(t); room.timers = []; }
 function later(room, sec, fn) { room.timers.push(setTimeout(fn, sec * 1000)); }
 function tally(room) { const t = { warehouse: 0, jungle: 0, arcade: 0 }; for (const v of room.votes.values()) t[v]++; return t; }
 function mtally(room) { const t = { classic: 0, shift: 0, duo: 0 }; for (const v of room.mvotes.values()) t[v]++; return t; }
 function voteMsg(room) { return Object.assign({ t: 'votes', modes: mtally(room) }, tally(room)); }
 
-function makeRoom(isPublic) { const r = { code: code(), public: isPublic, mode: 'classic', players: new Map(), host: null, state: 'lobby', timers: [], votes: new Map(), mvotes: new Map(), alive: new Set(), seekers: [], map: null, countdownAt: null, again: new Set(), away: new Set() }; hRooms.set(r.code, r); return r; }
+function makeRoom(isPublic) { const r = { code: code(), public: isPublic, mode: 'classic', len: MATCH_TIME, players: new Map(), host: null, state: 'lobby', timers: [], votes: new Map(), mvotes: new Map(), alive: new Set(), seekers: [], map: null, countdownAt: null, again: new Set(), away: new Set() }; hRooms.set(r.code, r); return r; }
 function join(p, room) {
   leave(p);
   if (room.players.size >= H_MAX_PLAYERS) return hsend(p.ws, { t: 'err', msg: 'That lobby is full.' });
@@ -151,11 +151,12 @@ function startMatch(room) {
   room.seekers = seekers.map(p => p.id); room.alive = new Set(players.filter(p => !seekers.includes(p)).map(p => p.id));
   for (const p of players) p.inMatch = true;
   room.state = 'hide'; room.playMode = mode;
-  bcast(room, { t: 'start', map: room.map, mode, seekers: room.seekers, seeker: room.seekers[0], len: MATCH_TIME, hide: HIDE_TIME, roster: roster(room), votes: t });
+  const len = room.len || MATCH_TIME;
+  bcast(room, { t: 'start', map: room.map, mode, seekers: room.seekers, seeker: room.seekers[0], len, hide: HIDE_TIME, roster: roster(room), votes: t });
   later(room, HIDE_TIME, () => {
-    room.state = 'seek'; bcast(room, { t: 'phase', phase: 'seek', left: MATCH_TIME });
-    later(room, MATCH_TIME, () => endMatch(room, 'hiders'));
-    scheduleEvent(room, 55 + Math.random() * 30, MATCH_TIME);
+    room.state = 'seek'; bcast(room, { t: 'phase', phase: 'seek', left: len });
+    later(room, len, () => endMatch(room, 'hiders'));
+    scheduleEvent(room, Math.min(55, len * 0.35) + Math.random() * 20, len);
   });
 }
 function scheduleEvent(room, inSec, left) {
@@ -199,6 +200,7 @@ function hideoutConnection(ws) {
       case 'create': join(p, makeRoom(false)); break;
       case 'join': { const r = hRooms.get(String(m.code || '').toUpperCase()); if (!r) hsend(ws, { t: 'err', msg: 'No lobby with that code.' }); else join(p, r); break; }
       case 'leave': leave(p); hsend(ws, { t: 'leftRoom' }); break;
+      case 'len': if (room && room.host === p.id && !room.public && room.state === 'lobby') { const v = Math.round(Number(m.len) / 30) * 30; if (v >= 60 && v <= 600) { room.len = v; roomInfo(room); } } break;
       case 'mode': if (room && room.host === p.id && !room.public && MODES.includes(m.mode) && room.state === 'lobby') { room.mode = m.mode; roomInfo(room); } break;
       case 'start': if (room && room.host === p.id && room.state === 'lobby') { if (room.players.size < 2) hsend(ws, { t: 'err', msg: 'You need at least 2 players.' }); else startVote(room); } break;
       case 'vote': if (room && room.state === 'vote') { if (MAPS.includes(m.map)) room.votes.set(p.id, m.map); if (MODES.includes(m.mode)) room.mvotes.set(p.id, m.mode); bcast(room, voteMsg(room)); } break;
