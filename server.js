@@ -1,6 +1,7 @@
 // NOCLIP co-op relay server + HIDEOUT multiplayer server (one Render service, two games).
 // NOCLIP: unchanged, at "/" (game page = index.html, sockets with ?room=&role=).
 // HIDEOUT: game page at "/hideout" (hideout.html), sockets at "/hideout".
+// THE LAST STOP: game page at "/laststop/", see laststop.js.
 // --- NOCLIP ---
 // The host's game runs the world; this server just passes messages between the
 // host and up to 3 other players in the same room.
@@ -8,6 +9,9 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
+// THE LAST STOP: page at /laststop/. If its files are missing or broken, NOCLIP and HIDEOUT carry on without it.
+let laststop = { http: () => false, ws: ws => ws.close() };
+try { laststop = require('./laststop.js'); } catch (e) { console.log('THE LAST STOP is off: ' + e.message); }
 
 const PORT = process.env.PORT || 10000;
 const MAX_GUESTS = 3;
@@ -21,6 +25,7 @@ let hidePage = null;
 try { hidePage = fs.readFileSync(path.join(__dirname, 'hideout.html')); } catch (e) { console.log('No hideout.html found: HIDEOUT page not served'); }
 
 const server = http.createServer((req, res) => {
+  try { if (laststop.http(req, res)) return; } catch (e) { console.log('laststop: ' + e.message); if (res.headersSent) return res.end(); }
   const p = req.url.split('?')[0];
   if (p === '/hideout' || p === '/hideout/') {
     if (!hidePage) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('hideout.html is missing from the server folder.'); }
@@ -44,6 +49,7 @@ wss.on('connection', (ws, req) => {
   const role = url.searchParams.get('role');
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
+  if (url.pathname === '/laststop/ws') return laststop.ws(ws);
   if (url.pathname === '/hideout' || url.pathname === '/hideout/') return hideoutConnection(ws);
   if (!room) { send(ws, { sys: 'error', msg: 'No room code' }); return ws.close(); }
 
