@@ -3,6 +3,7 @@
 // HIDEOUT: game page at "/hideout" (hideout.html), sockets at "/hideout".
 // THE LAST STOP: game page at "/laststop/", see laststop.js.
 // THE HUNT: game page at "/hunt/", see hunt.js.
+// THE SLEEPOVER: game page at "/sleepover/", see sleepover.js.
 // --- NOCLIP ---
 // The host's game runs the world; this server just passes messages between the
 // host and up to 3 other players in the same room.
@@ -16,6 +17,9 @@ try { laststop = require('./laststop.js'); } catch (e) { console.log('THE LAST S
 // THE HUNT: page at /hunt/. Same rule: if its files are missing, the other games carry on.
 let hunt = { http: () => false, ws: ws => ws.close() };
 try { hunt = require('./hunt.js'); } catch (e) { console.log('THE HUNT is off: ' + e.message); }
+// THE SLEEPOVER: page at /sleepover/. Same rule again.
+let sleepover = { http: () => false, ws: ws => ws.close() };
+try { sleepover = require('./sleepover.js'); } catch (e) { console.log('THE SLEEPOVER is off: ' + e.message); }
 
 const PORT = process.env.PORT || 10000;
 const MAX_GUESTS = 3;
@@ -31,6 +35,7 @@ try { hidePage = fs.readFileSync(path.join(__dirname, 'hideout.html')); } catch 
 const server = http.createServer((req, res) => {
   try { if (laststop.http(req, res)) return; } catch (e) { console.log('laststop: ' + e.message); if (res.headersSent) return res.end(); }
   try { if (hunt.http(req, res)) return; } catch (e) { console.log('hunt: ' + e.message); if (res.headersSent) return res.end(); }
+  try { if (sleepover.http(req, res)) return; } catch (e) { console.log('sleepover: ' + e.message); if (res.headersSent) return res.end(); }
   const p = req.url.split('?')[0];
   if (p === '/hideout' || p === '/hideout/') {
     if (!hidePage) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('hideout.html is missing from the server folder.'); }
@@ -56,6 +61,7 @@ wss.on('connection', (ws, req) => {
   ws.on('pong', () => { ws.isAlive = true; });
   if (url.pathname === '/laststop/ws') return laststop.ws(ws);
   if (url.pathname === '/hunt/ws') return hunt.ws(ws);
+  if (url.pathname === '/sleepover/ws') return sleepover.ws(ws);
   if (url.pathname === '/hideout' || url.pathname === '/hideout/') return hideoutConnection(ws);
   if (!room) { send(ws, { sys: 'error', msg: 'No room code' }); return ws.close(); }
 
