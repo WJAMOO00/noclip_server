@@ -1,9 +1,12 @@
+// FRIENDS?: page at /friends/, see friends.js. It has to stay the first thing that runs. If its files are missing, the other games carry on.
+try { require('./friends.js'); } catch (e) { console.log('FRIENDS? is off: ' + e.message); }
 // NOCLIP co-op relay server + HIDEOUT multiplayer server (one Render service, two games).
 // NOCLIP: unchanged, at "/" (game page = index.html, sockets with ?room=&role=).
 // HIDEOUT: game page at "/hideout" (hideout.html), sockets at "/hideout".
 // THE LAST STOP: game page at "/laststop/", see laststop.js.
 // THE HUNT: game page at "/hunt/", see hunt.js.
 // THE SLEEPOVER: game page at "/sleepover/", see sleepover.js.
+// FOR SALE: game page at "/forsale/", see forsale.js.
 // --- NOCLIP ---
 // The host's game runs the world; this server just passes messages between the
 // host and up to 3 other players in the same room.
@@ -20,6 +23,9 @@ try { hunt = require('./hunt.js'); } catch (e) { console.log('THE HUNT is off: '
 // THE SLEEPOVER: page at /sleepover/. Same rule again.
 let sleepover = { http: () => false, ws: ws => ws.close() };
 try { sleepover = require('./sleepover.js'); } catch (e) { console.log('THE SLEEPOVER is off: ' + e.message); }
+// FOR SALE: page at /forsale/. Same rule again.
+let forsale = { http: () => false, ws: ws => ws.close() };
+try { forsale = require('./forsale.js'); } catch (e) { console.log('FOR SALE is off: ' + e.message); }
 
 const PORT = process.env.PORT || 10000;
 const MAX_GUESTS = 3;
@@ -36,6 +42,7 @@ const server = http.createServer((req, res) => {
   try { if (laststop.http(req, res)) return; } catch (e) { console.log('laststop: ' + e.message); if (res.headersSent) return res.end(); }
   try { if (hunt.http(req, res)) return; } catch (e) { console.log('hunt: ' + e.message); if (res.headersSent) return res.end(); }
   try { if (sleepover.http(req, res)) return; } catch (e) { console.log('sleepover: ' + e.message); if (res.headersSent) return res.end(); }
+  try { if (forsale.http(req, res)) return; } catch (e) { console.log('forsale: ' + e.message); if (res.headersSent) return res.end(); }
   const p = req.url.split('?')[0];
   if (p === '/hideout' || p === '/hideout/') {
     if (!hidePage) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('hideout.html is missing from the server folder.'); }
@@ -62,6 +69,7 @@ wss.on('connection', (ws, req) => {
   if (url.pathname === '/laststop/ws') return laststop.ws(ws);
   if (url.pathname === '/hunt/ws') return hunt.ws(ws);
   if (url.pathname === '/sleepover/ws') return sleepover.ws(ws);
+  if (url.pathname === '/forsale/ws') return forsale.ws(ws);
   if (url.pathname === '/hideout' || url.pathname === '/hideout/') return hideoutConnection(ws);
   if (!room) { send(ws, { sys: 'error', msg: 'No room code' }); return ws.close(); }
 
